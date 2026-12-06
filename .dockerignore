@@ -1,0 +1,19 @@
+# What is NOT sent to Docker when the image is built.
+
+# Git history
+.git
+
+# Built inside the image by "composer install"
+vendor
+
+# Symfony's cache and logs
+var
+
+# Local settings that must never end up in an image
+.env.local
+.env.*.local
+docker-compose.override.yml
+
+# Notes and documentation, not needed to run the application
+*.md
+docs

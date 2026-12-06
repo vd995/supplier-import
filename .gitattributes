@@ -1,0 +1,4 @@
+# Store and check out every text file with Unix line endings (LF), on every system.
+# Git on Windows would otherwise hand out CRLF, which breaks scripts that run inside
+# the Linux containers.
+* text=auto eol=lf

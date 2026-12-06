@@ -1,0 +1,18 @@
+
+###> symfony/framework-bundle ###
+/.env.local
+/.env.local.php
+/.env.*.local
+/config/secrets/prod/prod.decrypt.private.php
+/public/bundles/
+/var/
+/vendor/
+###< symfony/framework-bundle ###
+
+# Local development settings for Docker Compose, not part of the project
+/docker-compose.override.yml
+
+# Working notes and the task description, not part of the delivery
+/CLAUDE.md
+/docs/PLAN.md
+/CODE_CHALLENGE_php.md
