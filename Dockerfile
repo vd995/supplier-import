@@ -11,9 +11,9 @@ ENV COMPOSER_ALLOW_SUPERUSER=1
 # The image runs the application in production mode unless a container says otherwise.
 ENV APP_ENV=prod
 
-# The zip extension lets Composer unpack the libraries it downloads.
-# install-php-extensions is a script that ships with the FrankenPHP image.
-RUN install-php-extensions zip
+# PHP extensions: pdo_mysql lets PHP talk to MySQL, zip lets Composer unpack the
+# libraries it downloads. install-php-extensions ships with the FrankenPHP image.
+RUN install-php-extensions pdo_mysql zip
 
 WORKDIR /app
 

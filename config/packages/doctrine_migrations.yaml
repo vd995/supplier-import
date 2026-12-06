@@ -1,0 +1,10 @@
+doctrine_migrations:
+    migrations_paths:
+        # namespace is arbitrary but should be different from App\Migrations
+        # as migrations classes should NOT be autoloaded
+        'DoctrineMigrations': '%kernel.project_dir%/migrations'
+    enable_profiler: false
+
+    # MySQL saves every change to a table at once and cannot undo it, so wrapping a
+    # migration in a transaction would promise something MySQL does not do.
+    transactional: false

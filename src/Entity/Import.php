@@ -1,0 +1,82 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Entity;
+
+use App\Enum\ImportStatus;
+use Doctrine\ORM\Mapping as ORM;
+use Symfony\Bridge\Doctrine\Types\UuidType;
+use Symfony\Component\Uid\Uuid;
+
+/**
+ * One supplier feed that was handed in, and the outcome of processing it.
+ */
+#[ORM\Entity]
+class Import
+{
+    #[ORM\Id]
+    #[ORM\Column(type: UuidType::NAME)]
+    private Uuid $id;
+
+    #[ORM\Column(length: 20, enumType: ImportStatus::class)]
+    private ImportStatus $status;
+
+    #[ORM\Column]
+    private int $totalProducts = 0;
+
+    #[ORM\Column]
+    private int $importedCount = 0;
+
+    #[ORM\Column]
+    private int $droppedCount = 0;
+
+    #[ORM\Column]
+    private \DateTimeImmutable $createdAt;
+
+    #[ORM\Column(nullable: true)]
+    private ?\DateTimeImmutable $completedAt = null;
+
+    public function __construct()
+    {
+        // A version 7 UUID begins with the time it was made, so new rows sort after old ones.
+        $this->id = Uuid::v7();
+        $this->status = ImportStatus::Pending;
+        $this->createdAt = new \DateTimeImmutable();
+    }
+
+    public function getId(): Uuid
+    {
+        return $this->id;
+    }
+
+    public function getStatus(): ImportStatus
+    {
+        return $this->status;
+    }
+
+    public function getTotalProducts(): int
+    {
+        return $this->totalProducts;
+    }
+
+    public function getImportedCount(): int
+    {
+        return $this->importedCount;
+    }
+
+    public function getDroppedCount(): int
+    {
+        return $this->droppedCount;
+    }
+
+    public function getCreatedAt(): \DateTimeImmutable
+    {
+        return $this->createdAt;
+    }
+
+    public function getCompletedAt(): ?\DateTimeImmutable
+    {
+        return $this->completedAt;
+    }
+}

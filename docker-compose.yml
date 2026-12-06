@@ -7,3 +7,43 @@ services:
       SERVER_NAME: ":80"
     ports:
       - "8080:80"
+    depends_on:
+      # Start only when the migrations have run and ended without an error.
+      migrate:
+        condition: service_completed_successfully
+
+  # Runs once at every start and exits: it brings the database tables up to date.
+  # If a migration fails, this container ends with an error and the app is not started.
+  migrate:
+    build: .
+    command: ["php", "bin/console", "doctrine:migrations:migrate", "--no-interaction"]
+    depends_on:
+      # Start only once the database's healthcheck, further down, has passed.
+      database:
+        condition: service_healthy
+
+  database:
+    image: mysql:8.4
+    environment:
+      # Throwaway values for a database that only this Docker project can reach.
+      # The application's side of them is DATABASE_URL in the .env file.
+      MYSQL_DATABASE: supplier_import
+      MYSQL_USER: app
+      MYSQL_PASSWORD: local-only-password
+      # MySQL insists on a root password. This makes it invent one; nothing here uses root.
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+    volumes:
+      # The data outlives the container. "docker compose down -v" deletes it.
+      - database_data:/var/lib/mysql
+    healthcheck:
+      # Run a query over the network, as the application's user. On its very first start
+      # MySQL sets itself up with a temporary server that has no network access, so this
+      # check keeps failing until the real server is ready.
+      test: ["CMD-SHELL", "mysql --host=127.0.0.1 --user=$$MYSQL_USER --password=$$MYSQL_PASSWORD --execute='SELECT 1' $$MYSQL_DATABASE"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+
+volumes:
+  database_data:
