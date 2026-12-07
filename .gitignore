@@ -16,3 +16,8 @@
 /CLAUDE.md
 /docs/PLAN.md
 /CODE_CHALLENGE_php.md
+
+###> phpunit/phpunit ###
+/phpunit.xml
+/.phpunit.cache/
+###< phpunit/phpunit ###
