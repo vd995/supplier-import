@@ -7,10 +7,41 @@ services:
       SERVER_NAME: ":80"
     ports:
       - "8080:80"
+    volumes:
+      # The uploaded CSV files. The worker mounts the same volume, so that it finds
+      # a file that this container stored.
+      - uploads:/app/var/uploads
     depends_on:
       # Start only when the migrations have run and ended without an error.
       migrate:
         condition: service_completed_successfully
+      # The app puts its messages into Redis, so Redis has to be ready first.
+      redis:
+        condition: service_healthy
+
+  # Takes the messages out of Redis and does the imports. It is the same image as "app",
+  # started with another command.
+  worker:
+    build: .
+    # -vv puts the log lines of every import into "docker compose logs worker".
+    # After an hour the worker ends by itself, and Docker starts a fresh one.
+    command: ["php", "bin/console", "messenger:consume", "async", "-vv", "--time-limit=3600"]
+    # If the worker ends, for whatever reason, start it again.
+    restart: unless-stopped
+    # On a stop, Docker asks the worker to end and waits this long before it kills it.
+    # The worker uses the time to finish the import it is working on.
+    stop_grace_period: 60s
+    # The image's healthcheck asks the web server, and this container runs none.
+    healthcheck:
+      disable: true
+    volumes:
+      # The same volume as in "app": the CSV files to import.
+      - uploads:/app/var/uploads
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
 
   # Runs once at every start and exits: it brings the database tables up to date.
   # If a migration fails, this container ends with an error and the app is not started.
@@ -45,5 +76,24 @@ services:
       retries: 10
       start_period: 60s
 
+  # The queue: messages wait here until the worker takes them.
+  # No port is published, so only the containers of this project can reach it.
+  redis:
+    image: redis:8-alpine
+    # Keep a log of every change on disk, so that a message that is waiting
+    # survives a restart of this container.
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      # Look for the real answer. "redis-cli ping" alone reports success even when
+      # Redis answers with an error.
+      test: ["CMD-SHELL", "redis-cli ping | grep -q PONG"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
 volumes:
   database_data:
+  redis_data:
+  uploads:

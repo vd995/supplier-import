@@ -4,7 +4,10 @@ doctrine:
 
         # The server version is part of DATABASE_URL (see the .env file), not set here.
 
-        profiling_collect_backtrace: '%kernel.debug%'
+        # In development mode Doctrine would keep a note of every query in memory, for a
+        # debug toolbar that this project does not have. One large import runs many
+        # thousands of queries, and those notes alone would use up PHP's memory.
+        profiling: false
     orm:
         validate_xml_mapping: true
         naming_strategy: doctrine.orm.naming_strategy.underscore

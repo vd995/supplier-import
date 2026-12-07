@@ -1,10 +1,11 @@
 framework:
     messenger:
-        # Where messages can be sent. Empty for now.
+        # Where messages can be sent. "async" is our name for the queue in Redis.
+        # Its address is in the .env file.
         transports:
-            # For example:  async: '%env(MESSENGER_TRANSPORT_DSN)%'
+            async: '%env(MESSENGER_TRANSPORT_DSN)%'
 
         # Which message goes to which transport. A message that is not listed here is
         # handled at once, in the same process that sent it.
         routing:
-            # For example:  'App\Message\ProcessImport': async
+            'App\Message\ProcessImport': async

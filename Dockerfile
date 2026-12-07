@@ -1,4 +1,4 @@
-# One image for everything PHP: the web server, the console and, later, the worker.
+# One image for everything PHP: the web server, the console, the migrations and the worker.
 FROM dunglas/frankenphp:1-php8.5
 
 # Composer, copied out of its official image.
@@ -11,9 +11,10 @@ ENV COMPOSER_ALLOW_SUPERUSER=1
 # The image runs the application in production mode unless a container says otherwise.
 ENV APP_ENV=prod
 
-# PHP extensions: pdo_mysql lets PHP talk to MySQL, zip lets Composer unpack the
-# libraries it downloads. install-php-extensions ships with the FrankenPHP image.
-RUN install-php-extensions pdo_mysql zip
+# PHP extensions: pdo_mysql lets PHP talk to MySQL, redis lets it talk to Redis, pcntl
+# lets the worker hear a request to stop, and zip lets Composer unpack the libraries it
+# downloads. install-php-extensions ships with the FrankenPHP image.
+RUN install-php-extensions pcntl pdo_mysql redis zip
 
 WORKDIR /app
 
