@@ -20,7 +20,7 @@ final class CategoryMappingStage
     ];
 
     // For every supplier category that is not in the table.
-    private const UNKNOWN = 'Uncategorized';
+    public const UNKNOWN = 'Uncategorized';
 
     public function map(ProductData $product): ProductData
     {

@@ -45,6 +45,36 @@ class Import
         $this->createdAt = new \DateTimeImmutable();
     }
 
+    public function markProcessing(): void
+    {
+        $this->status = ImportStatus::Processing;
+    }
+
+    // Every row of a feed ends as an imported product or as a dropped one,
+    // so the total is the sum of the two.
+    public function markCompleted(int $importedCount, int $droppedCount): void
+    {
+        $this->status = ImportStatus::Completed;
+        $this->importedCount = $importedCount;
+        $this->droppedCount = $droppedCount;
+        $this->totalProducts = $importedCount + $droppedCount;
+        $this->completedAt = new \DateTimeImmutable();
+    }
+
+    // For a file that cannot be used at all. Nothing of it was saved, so the counts stay
+    // at 0, and completedAt stays empty: that one is for completed imports.
+    public function markFailed(): void
+    {
+        $this->status = ImportStatus::Failed;
+    }
+
+    // An import ends in one of two ways: completed or failed. After that it is never
+    // processed again. Pending and processing are not the end: there is still work to do.
+    public function isFinished(): bool
+    {
+        return $this->status === ImportStatus::Completed || $this->status === ImportStatus::Failed;
+    }
+
     public function getId(): Uuid
     {
         return $this->id;

@@ -1,0 +1,7 @@
+sku,name,brand,price,stock,supplier_category,description
+SKU001,Logitech MX Master 3S,logitech,89.99,150,peripherals/mice,Wireless ergonomic mouse
+SKU002,,Dell,249.00,30,monitors/27inch,27 inch IPS monitor
+SKU003,Samsung 990 Pro 2TB,SAMSUNG,179.95,0,storage/ssd,NVMe M.2 SSD
+SKU004,  HP LaserJet Pro  ,hp,399.00,12,printers/laser,Color laser printer
+SKU005,Cisco Catalyst Switch,ACME,0,0,networking/switches,Managed network switch
+SKU006,Apple Magic Keyboard,Apple,109.00,85,peripherals/keyboards,Wireless keyboard with Touch ID

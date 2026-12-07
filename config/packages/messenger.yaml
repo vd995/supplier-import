@@ -1,0 +1,10 @@
+framework:
+    messenger:
+        # Where messages can be sent. Empty for now.
+        transports:
+            # For example:  async: '%env(MESSENGER_TRANSPORT_DSN)%'
+
+        # Which message goes to which transport. A message that is not listed here is
+        # handled at once, in the same process that sent it.
+        routing:
+            # For example:  'App\Message\ProcessImport': async
