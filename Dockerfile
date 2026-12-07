@@ -16,6 +16,9 @@ ENV APP_ENV=prod
 # downloads. install-php-extensions ships with the FrankenPHP image.
 RUN install-php-extensions pcntl pdo_mysql redis zip
 
+# Our own PHP settings: how large an uploaded file may be.
+COPY docker/php/uploads.ini $PHP_INI_DIR/conf.d/uploads.ini
+
 WORKDIR /app
 
 # Libraries first. Docker reuses this layer until composer.json or a lock file changes,
