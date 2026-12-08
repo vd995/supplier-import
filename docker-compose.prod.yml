@@ -1,0 +1,107 @@
+name: supplier-import
+
+x-php: &php
+  build: .
+  image: supplier-import:prod
+  restart: unless-stopped
+  env_file: .env.local
+  security_opt:
+    - no-new-privileges:true
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "3"
+
+services:
+  app:
+    <<: *php
+    environment:
+      SERVER_NAME: ":80"
+    mem_limit: 512m
+    volumes:
+      - uploads:/app/var/uploads
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    networks:
+      default:
+      shared-web:
+        aliases:
+          - supplier-import-app
+
+  worker:
+    <<: *php
+    command: ["php", "bin/console", "messenger:consume", "async", "-vv", "--time-limit=3600"]
+    stop_grace_period: 60s
+    healthcheck:
+      disable: true
+    mem_limit: 512m
+    volumes:
+      - uploads:/app/var/uploads
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+
+  migrate:
+    <<: *php
+    restart: "no"
+    command: ["php", "bin/console", "doctrine:migrations:migrate", "--no-interaction"]
+    depends_on:
+      database:
+        condition: service_healthy
+
+  database:
+    image: mysql:8.4
+    restart: unless-stopped
+    env_file: .env.local
+    environment:
+      MYSQL_DATABASE: supplier_import
+      MYSQL_USER: app
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+    mem_limit: 1g
+    volumes:
+      - database_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysql --host=127.0.0.1 --user=$$MYSQL_USER --password=$$MYSQL_PASSWORD --execute='SELECT 1' $$MYSQL_DATABASE"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  redis:
+    image: redis:8-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    mem_limit: 128m
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ping | grep -q PONG"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+networks:
+  default:
+  shared-web:
+    external: true
+
+volumes:
+  database_data:
+  redis_data:
+  uploads:

@@ -1,0 +1,13 @@
+# The block for the web server in front (Caddy). Add it to the end of that server's
+# Caddyfile, with the real address in place of import.example.com. Where one Caddyfile
+# serves several sites, check and reload it, and do not restart:
+#     caddy validate --config /etc/caddy/Caddyfile
+#     caddy reload --config /etc/caddy/Caddyfile
+
+import.example.com {
+	encode zstd gzip
+	header Strict-Transport-Security "max-age=31536000"
+	# A demo: search engines are asked to stay away.
+	header X-Robots-Tag "noindex, nofollow"
+	reverse_proxy supplier-import-app:80
+}
