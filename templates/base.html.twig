@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <title>{% block title %}Supplier Import{% endblock %}</title>
+        {# A page can add its own tags to the head here. #}
+        {% block head %}{% endblock %}
+        <style>
+            /* The colours, named by what they are for. */
+            :root {
+                color-scheme: light;
+                --page: #f9f9f9;
+                --surface: #ffffff;
+                --ink: #191919;
+                --ink-2: #666666;
+                --hairline: #e7e7e7;
+                --good: #0aac23;
+                --critical: #dc3c3d;
+                --link: #1a5fd0;
+            }
+
+            * { box-sizing: border-box; }
+
+            body {
+                margin: 0;
+                background: var(--page);
+                color: var(--ink);
+                font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+            }
+
+            main { max-width: 1120px; margin: 0 auto; padding: 40px 24px 64px; }
+            section { margin-top: 32px; }
+
+            h1 { margin: 0; font-size: 28px; font-weight: 600; letter-spacing: -0.01em; }
+            h2 { margin: 0 0 12px; font-size: 16px; font-weight: 600; }
+            p { margin: 4px 0 0; }
+            .muted { color: var(--ink-2); }
+
+            a { color: var(--link); text-decoration: none; }
+            a:hover { text-decoration: underline; }
+
+            /* Links that switch between lists. The list that is shown has a line under its link. */
+            .tabs { display: flex; gap: 24px; margin: 32px 0 12px; }
+            .tabs a { padding-bottom: 6px; border-bottom: 2px solid transparent; color: var(--ink-2); font-weight: 500; }
+            .tabs a:hover { color: var(--ink); text-decoration: none; }
+            .tabs a.active { color: var(--ink); border-bottom-color: var(--ink); }
+
+            /* Previous on the left, the page number in the middle, Next on the right. */
+            .pager { display: flex; justify-content: space-between; margin-top: 12px; }
+
+            /* A white box with a thin border. A table that is too wide scrolls inside it. */
+            .card {
+                background: var(--surface);
+                border: 1px solid var(--hairline);
+                border-radius: 12px;
+                overflow-x: auto;
+            }
+            .empty { margin: 0; padding: 24px 16px; color: var(--ink-2); }
+
+            /* Three numbers in a row. */
+            .tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 24px; }
+            .tile { padding: 16px 20px; }
+            .tile-label { font-size: 13px; color: var(--ink-2); }
+            .tile-value { font-size: 28px; font-weight: 600; line-height: 1.2; }
+
+            /* Two lists side by side, the wider one first. */
+            .columns { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 24px; align-items: start; }
+
+            /* On a narrow screen everything stands below each other. */
+            @media (max-width: 900px) {
+                .tiles, .columns { grid-template-columns: minmax(0, 1fr); }
+            }
+
+            table { width: 100%; border-collapse: collapse; }
+            th, td { padding: 10px 16px; text-align: left; white-space: nowrap; }
+            th { font-size: 12px; font-weight: 500; color: var(--ink-2); }
+            td { border-top: 1px solid var(--hairline); }
+
+            /* Numbers stand right-aligned, with digits of one width, so that they line up. */
+            .num { text-align: right; font-variant-numeric: tabular-nums; }
+            .id { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 12px; }
+            /* A long text is cut off with three dots, and a long reason may use more lines. */
+            .clip { max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
+            .wrap { white-space: normal; }
+
+            /* A status is a small mark and its word. Colour is used only where it means
+               something: green for completed, red for failed. Pending is an empty ring,
+               processing a half-filled one, so no status depends on colour alone. */
+            .status { display: inline-flex; align-items: center; gap: 8px; }
+            .status::before {
+                content: "";
+                width: 8px;
+                height: 8px;
+                border: 1.5px solid var(--ink-2);
+                border-radius: 50%;
+            }
+            .status-processing::before { background: linear-gradient(90deg, var(--ink-2) 50%, transparent 50%); }
+            .status-completed::before { background: var(--good); border-color: var(--good); }
+            .status-failed::before { background: var(--critical); border-color: var(--critical); }
+        </style>
+    </head>
+    <body>
+        <main>
+            {% block body %}{% endblock %}
+        </main>
+    </body>
+</html>

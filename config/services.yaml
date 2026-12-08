@@ -21,3 +21,13 @@ services:
 
     # add more service definitions when explicit configuration is needed
     # please note that last definitions always *replace* previous ones
+
+when@test:
+    services:
+        # While the tests run, log lines go into a file: var/cache/test/test.log. Symfony
+        # would otherwise write every error line to the screen, in the middle of the test
+        # results. That folder is Symfony's own for the test environment, so it exists.
+        logger:
+            class: Symfony\Component\HttpKernel\Log\Logger
+            arguments:
+                $output: '%kernel.cache_dir%/test.log'

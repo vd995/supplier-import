@@ -61,7 +61,24 @@ final class ProcessImportHandler
             return;
         }
 
-        // Saved at once, so that the status is visible while the work runs.
+        if (!$import->hasAttemptsLeft()) {
+            // The work on this import was started as often as allowed and never came to an
+            // end. A try that fails with an error is counted by the queue itself, so what
+            // is left are tries in which the worker died. One more start would most likely
+            // kill it again, so the import is given up and the message is done with.
+            $import->markFailed();
+            $this->entityManager->flush();
+
+            $this->logger->error('Import {id} failed: given up after {attempts} tries.', [
+                'id' => $message->importId,
+                'attempts' => $import->getAttempts(),
+            ]);
+
+            return;
+        }
+
+        // Saved at once, so that the status is visible while the work runs, and so that
+        // this try is counted even if the worker dies in the middle of it.
         $import->markProcessing();
         $this->entityManager->flush();
 

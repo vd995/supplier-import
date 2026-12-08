@@ -1,0 +1,116 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Import {{ import.id }} · Supplier Import{% endblock %}
+
+{% block head %}
+    {# While the import is still running, the browser asks for the page again every five seconds. #}
+    {% if not import.finished %}
+        <meta http-equiv="refresh" content="5">
+    {% endif %}
+{% endblock %}
+
+{% block body %}
+    <header>
+        <p><a href="{{ path('dashboard') }}">← All imports</a></p>
+        <h1>Import</h1>
+        <p class="id muted">{{ import.id }}</p>
+        <p class="muted">
+            <span class="status status-{{ import.status.value }}">{{ import.status.value }}</span>
+            · created {{ import.createdAt|date('Y-m-d H:i:s') }} UTC
+            {% if import.completedAt %}
+                · completed {{ import.completedAt|date('Y-m-d H:i:s') }} UTC
+            {% endif %}
+        </p>
+    </header>
+
+    <div class="tiles">
+        <div class="card tile">
+            <div class="tile-label">Rows in the file</div>
+            <div class="tile-value">{{ import.totalProducts|number_format }}</div>
+        </div>
+        <div class="card tile">
+            <div class="tile-label">Imported</div>
+            <div class="tile-value">{{ import.importedCount|number_format }}</div>
+        </div>
+        <div class="card tile">
+            <div class="tile-label">Dropped</div>
+            <div class="tile-value">{{ import.droppedCount|number_format }}</div>
+        </div>
+    </div>
+
+    {# Two links that switch between the two lists. The one that is shown is marked. #}
+    <nav class="tabs">
+        <a href="{{ path('dashboard_import', {id: import.id}) }}" class="{{ view == 'products' ? 'active' }}">Products</a>
+        <a href="{{ path('dashboard_import', {id: import.id, view: 'dropped'}) }}" class="{{ view == 'dropped' ? 'active' }}">Dropped rows</a>
+    </nav>
+
+    <div class="card">
+        {% if rows is empty %}
+            <p class="empty">Nothing to show here.</p>
+        {% elseif view == 'products' %}
+            <table>
+                <thead>
+                    <tr>
+                        <th>SKU</th>
+                        <th>Name</th>
+                        <th>Brand</th>
+                        <th class="num">Price</th>
+                        <th class="num">Stock</th>
+                        <th>Category</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for product in rows %}
+                        <tr>
+                            <td>{{ product.sku }}</td>
+                            <td class="clip" title="{{ product.name }}">{{ product.name }}</td>
+                            <td>{{ product.brand }}</td>
+                            <td class="num">{{ (product.price / 100)|number_format(2) }}</td>
+                            <td class="num">{{ product.stock }}</td>
+                            <td>{{ product.category }}</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        {% else %}
+            <table>
+                <thead>
+                    <tr>
+                        <th>SKU</th>
+                        <th>Reason</th>
+                        <th>Original values</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for droppedProduct in rows %}
+                        <tr>
+                            <td>{{ droppedProduct.sku ?? '–' }}</td>
+                            <td class="wrap">{{ droppedProduct.reason }}</td>
+                            <td class="wrap muted">
+                                {% for column, value in droppedProduct.originalData %}{{ column }}: {{ value }}{{ not loop.last ? ' · ' }}{% endfor %}
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        {% endif %}
+    </div>
+
+    {% if pages > 1 %}
+        <nav class="pager">
+            {% if page > 1 %}
+                <a href="{{ path('dashboard_import', {id: import.id, view: view, page: page - 1}) }}">← Previous</a>
+            {% else %}
+                <span class="muted">← Previous</span>
+            {% endif %}
+
+            <span class="muted">Page {{ page }} of {{ pages }}</span>
+
+            {% if page < pages %}
+                <a href="{{ path('dashboard_import', {id: import.id, view: view, page: page + 1}) }}">Next →</a>
+            {% else %}
+                <span class="muted">Next →</span>
+            {% endif %}
+        </nav>
+    {% endif %}
+{% endblock %}

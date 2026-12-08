@@ -1,0 +1,65 @@
+# Runs on GitHub's own machines at every push. It starts the project the way the README
+# describes, runs the tests, and sends the sample feed through the real queue and worker.
+name: CI
+
+on:
+  push:
+  # Adds a "Run workflow" button on GitHub, to start a run by hand.
+  workflow_dispatch:
+
+# The job only reads the repository. It gets no other rights.
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    # Should something hang, GitHub ends the job after this long.
+    timeout-minutes: 15
+
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v7
+
+      # Docker Compose first starts what the app and the worker need: the database, the
+      # migrations and Redis. phpMyAdmin is not needed here and is left out.
+      - name: Build the image and start the containers
+        run: docker compose up -d --build app worker
+
+      - name: Wait until the app reports healthy
+        run: |
+          for attempt in $(seq 1 60); do
+            status=$(docker inspect --format '{{.State.Health.Status}}' "$(docker compose ps -q app)")
+            if [ "$status" = "healthy" ]; then
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "The app did not report healthy."
+          exit 1
+
+      - name: Run the tests
+        run: docker compose exec -T app php bin/phpunit
+
+      # The tests keep the queue in memory. This step uses the real one: an upload through
+      # the API, Redis, the worker container, and the result read back through the API.
+      - name: Import the sample feed through the real queue
+        run: |
+          key="X-API-KEY: local-only-api-key"
+          upload=$(curl --silent --show-error --fail -H "$key" -F "file=@data/sample_feed.csv" http://localhost:8080/api/imports)
+          id=$(echo "$upload" | sed -E 's/.*"id":"([^"]+)".*/\1/')
+          for attempt in $(seq 1 30); do
+            summary=$(curl --silent --show-error -H "$key" "http://localhost:8080/api/imports/$id")
+            case "$summary" in
+              *'"status":"completed"'*) break ;;
+            esac
+            sleep 1
+          done
+          echo "$summary"
+          echo "$summary" | grep -q '"status":"completed","totalProducts":6,"importedCount":4,"droppedCount":2'
+
+      - name: Show what the containers wrote, if a step failed
+        if: failure()
+        run: |
+          docker compose ps -a
+          docker compose logs --tail=100

@@ -5,6 +5,13 @@ security:
             pattern: ^/health$
             security: false
 
+        # The dashboard is made of pages for a browser, and a browser cannot send the key
+        # header. They only read, and they are open to everyone as well: /dashboard itself
+        # and every address below it.
+        dashboard:
+            pattern: ^/dashboard(/|$)
+            security: false
+
         # Everything else. A caller is recognised by the key in the X-API-KEY header.
         main:
             # No session and no cookie: every request has to bring the key itself.

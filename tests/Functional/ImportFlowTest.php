@@ -9,12 +9,14 @@ use App\Entity\Import;
 use App\Entity\Product;
 use App\Enum\ImportStatus;
 use App\Import\FeedStorage;
+use App\Message\ProcessImport;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Console\Application;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 use Symfony\Component\Console\Tester\CommandTester;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
+use Symfony\Component\Messenger\MessageBusInterface;
 use Symfony\Component\Uid\Uuid;
 
 /**
@@ -103,6 +105,8 @@ final class ImportFlowTest extends WebTestCase
         $this->assertSame(4, $import->getImportedCount());
         $this->assertSame(2, $import->getDroppedCount());
         $this->assertNotNull($import->getCompletedAt());
+        // One try was needed, and it was counted.
+        $this->assertSame(1, $import->getAttempts());
 
         $this->assertSame([
             ['SKU001', 'Logitech MX Master 3S', 'LOGITECH', 8999, 150, 'Input Devices'],
@@ -133,6 +137,60 @@ final class ImportFlowTest extends WebTestCase
         $dropped = $this->get('/api/imports/'.$this->importId.'/dropped');
         $this->assertSame(2, $dropped['total']);
         $this->assertEqualsCanonicalizing(['SKU002', 'SKU005'], array_column($dropped['data'], 'sku'));
+
+        // 5. The dashboard shows the import, and asks for no key.
+        $this->client->request('GET', '/dashboard');
+        $this->assertResponseIsSuccessful();
+        $page = (string) $this->client->getResponse()->getContent();
+        $this->assertStringContainsString($this->importId, $page);
+        $this->assertStringContainsString('completed', $page);
+        // A product with its price, which is stored as 8999 cents, and a dropped row.
+        $this->assertStringContainsString('Logitech MX Master 3S', $page);
+        $this->assertStringContainsString('89.99', $page);
+        $this->assertStringContainsString('Out of stock ACME; Zero price', $page);
+
+        // 6. The page of this one import: its products, and behind a link its dropped rows.
+        $this->client->request('GET', '/dashboard/imports/'.$this->importId);
+        $this->assertResponseIsSuccessful();
+        $this->assertStringContainsString('Samsung 990 Pro 2TB', (string) $this->client->getResponse()->getContent());
+
+        $this->client->request('GET', '/dashboard/imports/'.$this->importId.'?view=dropped');
+        $this->assertResponseIsSuccessful();
+        $this->assertStringContainsString('Missing required field: name', (string) $this->client->getResponse()->getContent());
+
+        // An import that does not exist has no page.
+        $this->client->request('GET', '/dashboard/imports/01a25173-8174-7d90-8bf1-bc3c4720e633');
+        $this->assertResponseStatusCodeSame(404);
+    }
+
+    // A worker that dies in the middle of an import leaves nothing behind but the count of
+    // that try, and the queue hands the message out again. This import has been through
+    // that as often as allowed. Its file is fine, so started once more it would complete.
+    public function testAnImportWhoseTriesAreUsedUpIsGivenUp(): void
+    {
+        $import = new Import();
+        for ($try = 1; $try <= Import::MAX_ATTEMPTS; ++$try) {
+            $import->markProcessing();
+        }
+        $this->importId = $import->getId()->toRfc4122();
+
+        static::getContainer()->get(FeedStorage::class)->store(dirname(__DIR__, 2).'/data/sample_feed.csv', $import->getId());
+        $this->entityManager->persist($import);
+        $this->entityManager->flush();
+
+        // The queue hands the message out once more.
+        static::getContainer()->get(MessageBusInterface::class)->dispatch(new ProcessImport($this->importId));
+        $this->runCommand('messenger:consume', ['receivers' => ['async'], '--limit' => 1, '--time-limit' => 10]);
+
+        $this->entityManager->clear();
+        $import = $this->entityManager->find(Import::class, $this->importId);
+
+        $this->assertNotNull($import);
+        $this->assertSame(ImportStatus::Failed, $import->getStatus());
+        // It was not started a fifth time, and nothing of its file was saved.
+        $this->assertSame(Import::MAX_ATTEMPTS, $import->getAttempts());
+        $this->assertSame(0, $this->entityManager->getRepository(Product::class)->count([]));
+        $this->assertSame(0, $this->entityManager->getRepository(DroppedProduct::class)->count([]));
     }
 
     /**

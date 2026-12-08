@@ -1,0 +1,132 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Dashboard · Supplier Import{% endblock %}
+
+{% block head %}
+    {# The browser asks for the page again every five seconds, so a running import can be watched. #}
+    <meta http-equiv="refresh" content="5">
+{% endblock %}
+
+{% block body %}
+    <header>
+        <h1>Supplier Import</h1>
+        <p class="muted">The newest imports and what became of them. This page reloads every 5 seconds.</p>
+    </header>
+
+    <div class="tiles">
+        <div class="card tile">
+            <div class="tile-label">Imports</div>
+            <div class="tile-value">{{ importCount|number_format }}</div>
+        </div>
+        <div class="card tile">
+            <div class="tile-label">Products</div>
+            <div class="tile-value">{{ productCount|number_format }}</div>
+        </div>
+        <div class="card tile">
+            <div class="tile-label">Dropped rows</div>
+            <div class="tile-value">{{ droppedCount|number_format }}</div>
+        </div>
+    </div>
+
+    <section>
+        <h2>Latest imports</h2>
+        <div class="card">
+            {% if imports is empty %}
+                <p class="empty">
+                    No imports yet. Upload a CSV file to <code>POST /api/imports</code>,
+                    or run <code>bin/console app:import data/sample_feed.csv</code>.
+                </p>
+            {% else %}
+                <table>
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Status</th>
+                            <th class="num">Total</th>
+                            <th class="num">Imported</th>
+                            <th class="num">Dropped</th>
+                            <th>Created (UTC)</th>
+                            <th>Completed (UTC)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for import in imports %}
+                            <tr>
+                                <td class="id"><a href="{{ path('dashboard_import', {id: import.id}) }}">{{ import.id }}</a></td>
+                                <td><span class="status status-{{ import.status.value }}">{{ import.status.value }}</span></td>
+                                <td class="num">{{ import.totalProducts }}</td>
+                                <td class="num">{{ import.importedCount }}</td>
+                                <td class="num">{{ import.droppedCount }}</td>
+                                <td>{{ import.createdAt|date('Y-m-d H:i:s') }}</td>
+                                <td>{{ import.completedAt ? import.completedAt|date('Y-m-d H:i:s') : '–' }}</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            {% endif %}
+        </div>
+    </section>
+
+    <div class="columns">
+        <section>
+            <h2>Latest products</h2>
+            <div class="card">
+                {% if products is empty %}
+                    <p class="empty">No products yet.</p>
+                {% else %}
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>SKU</th>
+                                <th>Name</th>
+                                <th>Brand</th>
+                                <th class="num">Price</th>
+                                <th class="num">Stock</th>
+                                <th>Category</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for product in products %}
+                                <tr>
+                                    <td>{{ product.sku }}</td>
+                                    <td class="clip" title="{{ product.name }}">{{ product.name }}</td>
+                                    <td>{{ product.brand }}</td>
+                                    {# The price is stored in cents. #}
+                                    <td class="num">{{ (product.price / 100)|number_format(2) }}</td>
+                                    <td class="num">{{ product.stock }}</td>
+                                    <td>{{ product.category }}</td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                {% endif %}
+            </div>
+        </section>
+
+        <section>
+            <h2>Latest dropped rows</h2>
+            <div class="card">
+                {% if droppedProducts is empty %}
+                    <p class="empty">No dropped rows yet.</p>
+                {% else %}
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>SKU</th>
+                                <th>Reason</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for droppedProduct in droppedProducts %}
+                                <tr>
+                                    <td>{{ droppedProduct.sku ?? '–' }}</td>
+                                    <td class="wrap">{{ droppedProduct.reason }}</td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                {% endif %}
+            </div>
+        </section>
+    </div>
+{% endblock %}

@@ -96,6 +96,21 @@ services:
       timeout: 5s
       retries: 10
 
+  # A web page for looking into the database: http://localhost:8081
+  # It logs in as the application's user, without asking for a password. "127.0.0.1"
+  # means that only this machine can open it.
+  phpmyadmin:
+    image: phpmyadmin:5
+    environment:
+      PMA_HOST: database
+      PMA_USER: app
+      PMA_PASSWORD: local-only-password
+    ports:
+      - "127.0.0.1:8081:80"
+    depends_on:
+      database:
+        condition: service_healthy
+
 volumes:
   database_data:
   redis_data:

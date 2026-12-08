@@ -101,4 +101,47 @@ final class ImportTest extends TestCase
 
         $this->assertFalse($import->isFinished());
     }
+
+    public function testANewImportWasNeverTriedAndHasTriesLeft(): void
+    {
+        $import = new Import();
+
+        $this->assertSame(0, $import->getAttempts());
+        $this->assertTrue($import->hasAttemptsLeft());
+    }
+
+    // A try is counted when the work starts, not when it ends. A try that is cut off in
+    // the middle, because the worker died, is counted too.
+    public function testEveryStartOfTheWorkCountsAsOneTry(): void
+    {
+        $import = new Import();
+
+        $import->markProcessing();
+        $import->markProcessing();
+
+        $this->assertSame(2, $import->getAttempts());
+    }
+
+    public function testAfterThreeTriesOneIsLeft(): void
+    {
+        $this->assertTrue($this->importTriedTimes(3)->hasAttemptsLeft());
+    }
+
+    // The limit. Without it, an import whose every try is cut off would be started again
+    // for ever.
+    public function testAfterFourTriesNoneIsLeft(): void
+    {
+        $this->assertFalse($this->importTriedTimes(4)->hasAttemptsLeft());
+    }
+
+    private function importTriedTimes(int $times): Import
+    {
+        $import = new Import();
+
+        for ($try = 1; $try <= $times; ++$try) {
+            $import->markProcessing();
+        }
+
+        return $import;
+    }
 }

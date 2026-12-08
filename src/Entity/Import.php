@@ -15,6 +15,9 @@ use Symfony\Component\Uid\Uuid;
 #[ORM\Entity]
 class Import
 {
+    // How often the work on one import is started before it is given up.
+    public const MAX_ATTEMPTS = 4;
+
     #[ORM\Id]
     #[ORM\Column(type: UuidType::NAME)]
     private Uuid $id;
@@ -37,6 +40,11 @@ class Import
     #[ORM\Column(nullable: true)]
     private ?\DateTimeImmutable $completedAt = null;
 
+    // How often the work on this import was started. It is for the worker only, and the
+    // API does not show it.
+    #[ORM\Column]
+    private int $attempts = 0;
+
     public function __construct()
     {
         // A version 7 UUID begins with the time it was made, so new rows sort after old ones.
@@ -45,9 +53,19 @@ class Import
         $this->createdAt = new \DateTimeImmutable();
     }
 
+    // Called when the work on this import starts, so every call counts as one try.
     public function markProcessing(): void
     {
         $this->status = ImportStatus::Processing;
+        ++$this->attempts;
+    }
+
+    // A try that is cut off, because the worker died in the middle of it, leaves the import
+    // at "processing", and the queue hands the message out again. Without a limit that
+    // could go on for ever.
+    public function hasAttemptsLeft(): bool
+    {
+        return $this->attempts < self::MAX_ATTEMPTS;
     }
 
     // Every row of a feed ends as an imported product or as a dropped one,
@@ -108,5 +126,10 @@ class Import
     public function getCompletedAt(): ?\DateTimeImmutable
     {
         return $this->completedAt;
+    }
+
+    public function getAttempts(): int
+    {
+        return $this->attempts;
     }
 }
