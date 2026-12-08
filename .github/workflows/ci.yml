@@ -63,3 +63,31 @@ jobs:
         run: |
           docker compose ps -a
           docker compose logs --tail=100
+
+  # Puts the new version live, but only after the tests passed, and only for main.
+  deploy:
+    needs: tests
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # One deployment at a time. A newer one waits for the one that is running.
+    concurrency:
+      group: deploy
+      cancel-in-progress: false
+
+    steps:
+      # The key used here is tied to one command on the server: logging in with it runs
+      # the deploy script there and nothing else. The address, the user, the server's own
+      # public key and this key are secrets of the repository.
+      - name: Tell the server to deploy
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_HOST_KEY: ${{ secrets.DEPLOY_HOST_KEY }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          echo "$DEPLOY_HOST $DEPLOY_HOST_KEY" > ~/.ssh/known_hosts
+          echo "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes "$DEPLOY_USER@$DEPLOY_HOST"
