@@ -10,6 +10,7 @@ use App\Entity\Import;
 use App\Entity\Product;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
@@ -32,6 +33,13 @@ final class DashboardController extends AbstractController
     public function __construct(
         private readonly EntityManagerInterface $entityManager,
     ) {
+    }
+
+    // The bare address has no page of its own: it sends the browser on to the dashboard.
+    #[Route('/', name: 'home', methods: ['GET'])]
+    public function home(): RedirectResponse
+    {
+        return $this->redirectToRoute('dashboard');
     }
 
     // The name is what a template uses to make a link to this address: path('dashboard').

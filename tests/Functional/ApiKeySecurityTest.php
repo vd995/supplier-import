@@ -81,4 +81,13 @@ final class ApiKeySecurityTest extends WebTestCase
 
         $this->assertResponseIsSuccessful();
     }
+
+    public function testTheBareAddressNeedsNoKeyAndLeadsToTheDashboard(): void
+    {
+        $client = static::createClient();
+
+        $client->request('GET', '/');
+
+        $this->assertResponseRedirects('/dashboard');
+    }
 }

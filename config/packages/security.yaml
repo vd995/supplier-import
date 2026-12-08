@@ -5,6 +5,11 @@ security:
             pattern: ^/health$
             security: false
 
+        # The bare address only sends a browser on to the dashboard, so it is open as well.
+        home:
+            pattern: ^/$
+            security: false
+
         # The dashboard is made of pages for a browser, and a browser cannot send the key
         # header. They only read, and they are open to everyone as well: /dashboard itself
         # and every address below it.
