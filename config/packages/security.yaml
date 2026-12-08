@@ -1,0 +1,19 @@
+security:
+    firewalls:
+        # The health check is open to everyone: no key is asked for.
+        health:
+            pattern: ^/health$
+            security: false
+
+        # Everything else. A caller is recognised by the key in the X-API-KEY header.
+        main:
+            # No session and no cookie: every request has to bring the key itself.
+            stateless: true
+            custom_authenticators:
+                - App\Security\ApiKeyAuthenticator
+            # Who answers a request that came without a key.
+            entry_point: App\Security\ApiKeyAuthenticator
+
+    # Every address behind the "main" firewall needs the role that the right key gives.
+    access_control:
+        - { path: ^/, roles: ROLE_API }
