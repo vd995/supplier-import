@@ -9,3 +9,11 @@ framework:
         # handled at once, in the same process that sent it.
         routing:
             'App\Message\ProcessImport': async
+
+when@test:
+    framework:
+        messenger:
+            transports:
+                # In the automated tests a message stays in the memory of the test. The real
+                # queue is read by the worker, which works on the real database.
+                async: 'in-memory://'

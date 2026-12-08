@@ -66,6 +66,9 @@ services:
     volumes:
       # The data outlives the container. "docker compose down -v" deletes it.
       - database_data:/var/lib/mysql
+      # SQL files that MySQL runs once, at its very first start. They add the database
+      # for the automated tests.
+      - ./docker/mysql/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
       # Run a query over the network, as the application's user. On its very first start
       # MySQL sets itself up with a temporary server that has no network access, so this
