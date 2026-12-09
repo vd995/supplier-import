@@ -193,6 +193,59 @@ final class ImportFlowTest extends WebTestCase
         $this->assertSame(0, $this->entityManager->getRepository(DroppedProduct::class)->count([]));
     }
 
+    // A line whose cells do not line up with the column names is stored as a dropped row.
+    // Its values are never read as if they stood in the right columns.
+    public function testARowWithTheWrongNumberOfCellsIsStoredAsADroppedRow(): void
+    {
+        $path = tempnam(sys_get_temp_dir(), 'feed');
+        file_put_contents($path, implode("\n", [
+            'sku,name,brand,price,stock,supplier_category,description',
+            'SKU001,Mouse,logitech,19.99,5,peripherals/mice,Seven cells as there should be',
+            // The price is written as 19,99 without quotes, which makes eight cells. Read as
+            // values, this row would be a product with the price 19.00 and a stock of 99.
+            'SKU002,Mouse,logitech,19,99,5,peripherals/mice,One cell too many',
+            // Four cells. Filled up with empty values, the stock would be stored as 0.
+            'SKU003,Mouse,logitech,19.99',
+        ])."\n");
+
+        try {
+            // The upload copies the file, so the throwaway one can go right after it.
+            $upload = $this->upload($path);
+        } finally {
+            unlink($path);
+        }
+
+        $this->assertResponseStatusCodeSame(202);
+        $this->importId = $upload['id'];
+
+        $this->runCommand('messenger:consume', ['receivers' => ['async'], '--limit' => 1, '--time-limit' => 10]);
+
+        $this->entityManager->clear();
+        $import = $this->entityManager->find(Import::class, $this->importId);
+
+        $this->assertNotNull($import);
+        $this->assertSame(ImportStatus::Completed, $import->getStatus());
+        $this->assertSame(3, $import->getTotalProducts());
+        $this->assertSame(1, $import->getImportedCount());
+        $this->assertSame(2, $import->getDroppedCount());
+
+        // Only the row that fits became a product.
+        $this->assertSame([
+            ['SKU001', 'Mouse', 'LOGITECH', 1999, 5, 'Input Devices'],
+        ], $this->productsOf($import));
+
+        $this->assertSame([
+            ['SKU002', 'Wrong number of columns'],
+            ['SKU003', 'Wrong number of columns'],
+        ], $this->droppedRowsOf($import));
+
+        // The original row keeps every cell, the one too many under a name of its own.
+        $tooMany = $this->entityManager->getRepository(DroppedProduct::class)->findOneBy(['sku' => 'SKU002']);
+        $this->assertNotNull($tooMany);
+        $this->assertSame('One cell too many', $tooMany->getOriginalData()['column 8']);
+        $this->assertSame('19', $tooMany->getOriginalData()['price']);
+    }
+
     /**
      * Runs a console command inside the application that this test started.
      *

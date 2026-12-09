@@ -28,8 +28,8 @@ final class FeedProcessor
      * import, a DroppedRow for a row to drop. Like the reader, it works one row at a time,
      * so a large feed is never in memory as a whole.
      *
-     * @param iterable<array<string, string>> $rows    the rows of one feed, as the reader hands them out
-     * @param FeedSummary                     $summary filled along the way with notes for a human
+     * @param iterable<array<string, string>|DroppedRow> $rows    the rows of one feed, as the reader hands them out
+     * @param FeedSummary                                $summary filled along the way with notes for a human
      *
      * @return iterable<ProductData|DroppedRow>
      */
@@ -39,6 +39,13 @@ final class FeedProcessor
         $seenSkus = [];
 
         foreach ($rows as $row) {
+            // A line that did not have one cell per column never became values. The reader
+            // hands it out as a dropped row, and it is passed on as it is.
+            if ($row instanceof DroppedRow) {
+                yield $row;
+                continue;
+            }
+
             $result = $this->pipeline->process($row);
 
             if (!$result->isAccepted()) {

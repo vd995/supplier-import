@@ -163,10 +163,27 @@ final class FeedProcessorTest extends TestCase
         $this->assertSame([], $this->resultsOf([]));
     }
 
+    // A line that did not have one cell per column comes from the reader as a dropped row.
+    // It never reaches the pipeline, and it is counted like every other dropped row.
+    public function testARowTheReaderDroppedIsPassedOnAsItIs(): void
+    {
+        $dropped = new DroppedRow(['sku' => 'SKU001', 'name' => 'Mouse', 'price' => '19', 'stock' => '99', 'column 5' => '5'], ['Wrong number of columns']);
+
+        $results = $this->resultsOf([
+            $dropped,
+            $this->row(['sku' => 'SKU001']),
+        ]);
+
+        $this->assertSame($dropped, $results[0]);
+        // Its SKU was not imported, so a good row with the same SKU still is.
+        $this->assertSame(['SKU001'], $this->importedSkus($results));
+        $this->assertSame([], $this->summary->hints());
+    }
+
     /**
      * process() hands out results one by one. This collects them all into a list.
      *
-     * @param list<array<string, string>> $rows
+     * @param list<array<string, string>|DroppedRow> $rows
      *
      * @return list<ProductData|DroppedRow>
      */

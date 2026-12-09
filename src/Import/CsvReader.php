@@ -9,6 +9,8 @@ namespace App\Import;
  */
 final class CsvReader
 {
+    public const WRONG_NUMBER_OF_COLUMNS = 'Wrong number of columns';
+
     // Some programs, Excel among them, put these three invisible bytes at the start of a file.
     private const BYTE_ORDER_MARK = "\xEF\xBB\xBF";
 
@@ -17,7 +19,9 @@ final class CsvReader
      * Nothing happens when this method is called: the file is opened when the
      * foreach over the result starts.
      *
-     * @return iterable<array<string, string>> each row as column name => value, exactly as written in the file
+     * @return iterable<array<string, string>|DroppedRow> each row as column name => value, exactly as written in
+     *                                                    the file. A line that does not have one cell per column
+     *                                                    comes as a DroppedRow instead
      *
      * @throws UnreadableFeedException when the file is missing, empty or not UTF-8 text
      */
@@ -49,6 +53,15 @@ final class CsvReader
                 // The first line that is not blank holds the column names.
                 if ($columns === null) {
                     $columns = $this->columnNames($cells);
+                    continue;
+                }
+
+                // The cells of this line do not line up with the column names. A price
+                // written as 19,99 without quotes does that: it makes two cells out of one,
+                // and every value after it would slide into the column of its neighbour.
+                // No value of such a line can be trusted, so it is never handed out as values.
+                if (!$this->fitsTheColumns($columns, $cells)) {
+                    yield new DroppedRow($this->labelled($columns, $cells), [self::WRONG_NUMBER_OF_COLUMNS]);
                     continue;
                 }
 
@@ -86,7 +99,22 @@ final class CsvReader
     }
 
     /**
-     * A row with fewer cells than there are columns gets empty values. Extra cells are left out.
+     * A line fits when it has one cell for every column. Empty cells after the last column
+     * do not count: some programs end a line with an extra comma, and nothing is lost by
+     * leaving those out.
+     *
+     * @param list<string>            $columns
+     * @param array<int, string|null> $cells
+     */
+    private function fitsTheColumns(array $columns, array $cells): bool
+    {
+        $afterTheLastColumn = array_slice($cells, count($columns));
+
+        return count($cells) >= count($columns) && $this->isBlank($afterTheLastColumn);
+    }
+
+    /**
+     * For a line that fits the columns.
      *
      * @param list<string>            $columns
      * @param array<int, string|null> $cells
@@ -97,7 +125,26 @@ final class CsvReader
     {
         $row = [];
         foreach ($columns as $position => $column) {
-            $row[$column] = (string) ($cells[$position] ?? '');
+            $row[$column] = (string) $cells[$position];
+        }
+
+        return $row;
+    }
+
+    /**
+     * The cells of a line that does not fit, for a human to look at. Each one stands under
+     * the column name of its position, and one beyond the last column is called "column 8".
+     *
+     * @param list<string>            $columns
+     * @param array<int, string|null> $cells
+     *
+     * @return array<string, string>
+     */
+    private function labelled(array $columns, array $cells): array
+    {
+        $row = [];
+        foreach (array_values($cells) as $position => $cell) {
+            $row[$columns[$position] ?? 'column '.($position + 1)] = (string) $cell;
         }
 
         return $row;

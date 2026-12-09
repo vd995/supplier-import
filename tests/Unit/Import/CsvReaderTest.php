@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Unit\Import;
 
 use App\Import\CsvReader;
+use App\Import\DroppedRow;
 use App\Import\UnreadableFeedException;
 use PHPUnit\Framework\TestCase;
 
@@ -70,18 +71,49 @@ final class CsvReaderTest extends TestCase
         ], $rows);
     }
 
-    public function testARowWithFewerCellsGetsEmptyValues(): void
+    // A price written as 19,99 without quotes makes two cells out of one. Read as values,
+    // 19 would be the price and 99 the stock: a product with wrong numbers and no warning.
+    public function testARowWithMoreCellsThanColumnsIsDropped(): void
     {
-        $rows = $this->rowsOf($this->fileWith("sku,name,brand\nSKU001,Mouse\n"));
+        $rows = $this->rowsOf($this->fileWith("sku,name,price,stock\nSKU001,Mouse,19,99,5\nSKU002,Keyboard,49.00,7\n"));
 
-        $this->assertSame(['sku' => 'SKU001', 'name' => 'Mouse', 'brand' => ''], $rows[0]);
+        $this->assertInstanceOf(DroppedRow::class, $rows[0]);
+        $this->assertSame(['Wrong number of columns'], $rows[0]->reasons);
+        // Every cell is kept for a human to look at. The one beyond the last column gets a name.
+        $this->assertSame(['sku' => 'SKU001', 'name' => 'Mouse', 'price' => '19', 'stock' => '99', 'column 5' => '5'], $rows[0]->row);
+
+        // The line after it is read as usual.
+        $this->assertSame(['sku' => 'SKU002', 'name' => 'Keyboard', 'price' => '49.00', 'stock' => '7'], $rows[1]);
     }
 
-    public function testExtraCellsAreLeftOut(): void
+    // Which cell is missing cannot be known, so nothing is filled in: an empty stock
+    // would be stored as 0, and the product would look out of stock.
+    public function testARowWithFewerCellsThanColumnsIsDropped(): void
     {
-        $rows = $this->rowsOf($this->fileWith("sku,name\nSKU001,Mouse,extra,more\n"));
+        $rows = $this->rowsOf($this->fileWith("sku,name,price,stock\nSKU001,Mouse,19.99\n"));
 
-        $this->assertSame(['sku' => 'SKU001', 'name' => 'Mouse'], $rows[0]);
+        $this->assertInstanceOf(DroppedRow::class, $rows[0]);
+        $this->assertSame(['Wrong number of columns'], $rows[0]->reasons);
+        $this->assertSame(['sku' => 'SKU001', 'name' => 'Mouse', 'price' => '19.99'], $rows[0]->row);
+    }
+
+    // Some programs end a line with an extra comma. Nothing is lost by leaving it out.
+    public function testEmptyCellsAfterTheLastColumnAreIgnored(): void
+    {
+        $rows = $this->rowsOf($this->fileWith("sku,name\nSKU001,Mouse,\nSKU002,Keyboard,, \n"));
+
+        $this->assertSame([
+            ['sku' => 'SKU001', 'name' => 'Mouse'],
+            ['sku' => 'SKU002', 'name' => 'Keyboard'],
+        ], $rows);
+    }
+
+    // An empty cell is still a cell: this row has all of its four.
+    public function testARowWithEmptyCellsInItFitsTheColumns(): void
+    {
+        $rows = $this->rowsOf($this->fileWith("sku,name,price,stock\nSKU001,,,\n"));
+
+        $this->assertSame(['sku' => 'SKU001', 'name' => '', 'price' => '', 'stock' => ''], $rows[0]);
     }
 
     public function testAValueInQuotesMayContainAComma(): void
@@ -152,7 +184,7 @@ final class CsvReaderTest extends TestCase
     /**
      * read() hands out rows one by one. This collects them all into a list.
      *
-     * @return list<array<string, string>>
+     * @return list<array<string, string>|DroppedRow>
      */
     private function rowsOf(string $path): array
     {
